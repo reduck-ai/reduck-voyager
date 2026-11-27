@@ -44,6 +44,11 @@ const stage = z
 		"For a bench run id. raw: its transcript, never edited. draft: its export under review (export_run, redact_export). published: the approved file the site shows, never edited."
 	);
 const RESULT_CHARS = 500;
+/** What one full read may hold, in tokens, under the 25,000 a client accepts from a tool: about 4
+ *  characters of text per token, and about 2,500 tokens per screenshot (a full read of 10 at
+ *  1920×1000 went over). */
+const BUDGET = 20_000;
+const IMAGE_TOKENS = 2_500;
 
 /** A session to read: parsed from its transcript, or a run's export, whose session and run
  *  fields are laid flat so both read the same. */
@@ -119,7 +124,7 @@ function build() {
 		"read_session",
 		{
 			description:
-				"Parse one Claude Code session: ask, final answer, duration, models, turns, tokens, the cost Claude Code recorded (total and per model, side models included; null when the transcript records none, as for a subagent's), then every step in order — what the assistant said, and each tool call whole (input, error, its full result, when it started and ended) followed by the images it returned (screenshots). For a bench run, `stage` reads its draft or published export instead: exactly what goes public. full: false gives an outline: each result cut to its first 500 characters and images counted, not shown. A bench run is usually too large to read whole in one call: take the outline, then read_step the steps in batches.",
+				"Parse one Claude Code session: ask, final answer, duration, models, turns, tokens, the cost Claude Code recorded (total and per model, side models included; null when the transcript records none, as for a subagent's), then every step in order — what the assistant said, and each tool call whole (input, error, its full result, when it started and ended) followed by the images it returned (screenshots). For a bench run, `stage` reads its draft or published export instead: exactly what goes public. A full read returns the steps from `from` that fit in one answer, and ends with the index to pass as `from` to read the rest: call it again until it says the session is read. full: false gives an outline instead: each result cut to its first 500 characters and images counted, not shown.",
 			inputSchema: {
 				id,
 				cwd,
@@ -127,19 +132,34 @@ function build() {
 				full: z
 					.boolean()
 					.default(true)
-					.describe("false: an outline, results cut to 500 characters and images counted.")
+					.describe("false: an outline, results cut to 500 characters and images counted."),
+				from: z.number().int().min(0).default(0).describe("For a full read: the first step to return.")
 			}
 		},
-		async ({ id, cwd: dir = process.cwd(), stage: at, full }) => {
+		async ({ id, cwd: dir = process.cwd(), stage: at, full, from }) => {
 			const s = open(id, dir, at);
 			if (full) {
 				const { steps, ...rest } = s;
-				return {
-					content: [
-						{ type: "text" as const, text: JSON.stringify(rest, null, 2) },
-						...steps.flatMap((_, i) => inFull(s, i))
-					]
-				};
+				const head = JSON.stringify(rest, null, 2);
+				const content: ReturnType<typeof inFull> = from ? [] : [{ type: "text" as const, text: head }];
+				let spent = from ? 0 : head.length / 4;
+				let i = from;
+				for (; i < steps.length; i++) {
+					const step = inFull(s, i);
+					const cost = step.reduce((n, c) => n + (c.type === "image" ? IMAGE_TOKENS : c.text.length / 4), 0);
+					// A step is never split: the first one is returned whatever its size.
+					if (i > from && spent + cost > BUDGET) break;
+					content.push(...step);
+					spent += cost;
+				}
+				content.push({
+					type: "text" as const,
+					text:
+						i < steps.length
+							? `Steps ${from} to ${i - 1} of ${steps.length}: read the rest with from: ${i}.`
+							: `Session read to its last step (${steps.length}).`
+				});
+				return { content };
 			}
 			return json({
 				...s,

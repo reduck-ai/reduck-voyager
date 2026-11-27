@@ -30,12 +30,14 @@ type Action = {
  *  learns along the way. */
 let reset: Promise<unknown> | undefined;
 
-const muse: Runner = async (prompt) => {
+const muse: Runner = async (prompt, signal) => {
 	await (reset ??= reduck("reduck/muse.ai/reset_muse", { confirm: "true" }));
 	const asked = await reduck("reduck/muse.ai/ask", { question: prompt });
 	const chat_id: string = asked.threadId;
 	let chat = await reduck("reduck/muse.ai/get_chat", { chat_id });
 	while (chat.chat.status !== "completed") {
+		// A run past its time stops reading: the next run's Muse scripts would run beside it.
+		signal.throwIfAborted();
 		await new Promise((done) => setTimeout(done, 15_000));
 		chat = await reduck("reduck/muse.ai/get_chat", { chat_id });
 	}
