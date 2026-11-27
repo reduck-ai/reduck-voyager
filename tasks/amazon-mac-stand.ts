@@ -53,7 +53,7 @@ export default {
 	].join("\n"),
 	// Amazon reorders best sellers between fetches, so 12 of the 15 in its top 20 now is enough,
 	// and a rating may move by 0.1 while a run lasts. The price and the counts move too often to
-	// grade; the recommendation is a person's call (`pnpm grade`).
+	// grade; the recommendation is a person's call (`set_verdict`).
 	check: async ({ answer }) => {
 		const lines = new Map<string, string>();
 		for (const line of answer.split("\n")) {

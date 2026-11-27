@@ -1,27 +1,30 @@
 /**
- * What a benchmark task is: a prompt, and optionally code around it.
+ * What a benchmark task is: a prompt, and optionally code around it. And what runs it: a runner.
  * - `requires` states what must hold before the task can mean anything (signed in to the
  *   right accounts, say). The runner calls it before every run and skips the run when it fails,
  *   so a broken setup is reported as such rather than as a failure of the tool under test. It
  *   may first undo what an earlier run left in the world (an item in a cart), then verify.
- * - `check` decides whether a run succeeded, from what the run left behind (its final answer,
- *   its parsed session, the files it produced). It can be deterministic or call a model as a
- *   judge; the runner only awaits the verdict. Without one, the run is recorded and judged by
- *   reading the session.
+ * - `check` decides whether a run succeeded, from its conversation (the final answer, and the
+ *   session with every step). Without one, the run is recorded and judged by reading the session
+ *   (`set_verdict` in mcp.ts).
  *
  * Task files live in `tasks/` (`tasks/private/` is git-ignored, for tasks that carry personal
  * data) and default-export one Task or a list of them.
  */
-import { execFile, execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { readdirSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import type { Session } from "./session.ts";
 
-export type Run = { answer: string; session: Session | null; files: string[] };
+export type Run = { answer: string; session: Session | null };
+/** What a task runs on: given the prompt, it returns the conversation, and throws when the run
+ *  did not come to an end. How it reaches its agent (a CLI, an HTTP API, a Reduck script) is its
+ *  own. A file of `runners/` default-exports its runners by name, and the name is the run's arm. */
+export type Runner = (prompt: string, signal: AbortSignal) => Promise<Session>;
 /** Whether a run succeeded, why, and who decided: the task's `check` (the default), a model it
- *  asked as a judge, or a person (`pnpm grade`) for a task no code can grade. */
+ *  asked as a judge, or a person (`set_verdict`) for a task no code can grade. */
 export type Verdict = { pass: boolean; detail?: string; by?: "check" | "model" | "person" };
 export type Task = {
 	id: string;
@@ -82,18 +85,4 @@ export async function signedInAs(
 export async function all(checks: Promise<string | null>[]): Promise<Verdict> {
 	const problems = (await Promise.all(checks)).filter((p): p is string => p !== null);
 	return { pass: problems.length === 0, detail: problems.join("; ") || undefined };
-}
-
-/** The text of every PDF among the files, for checks that look inside documents. */
-export function pdfText(files: string[]): string {
-	return files
-		.filter((f) => f.toLowerCase().endsWith(".pdf"))
-		.map((f) => {
-			try {
-				return execFileSync("pdftotext", [f, "-"], { encoding: "utf8" });
-			} catch {
-				return "";
-			}
-		})
-		.join("\n");
 }

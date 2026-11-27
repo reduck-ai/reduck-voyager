@@ -105,6 +105,8 @@
 		--brand-text: #c2410c;
 		--reduck: #ea580c;
 		--chrome: var(--ink);
+		--shopduck: #ea580c;
+		--muse: var(--ink);
 	}
 	:global(body) {
 		margin: 0;

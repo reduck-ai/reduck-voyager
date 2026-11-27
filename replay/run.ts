@@ -5,11 +5,12 @@ import type { Chat } from "./chat/chat.ts";
 export type Run = {
 	id: string;
 	task: string;
-	arm: "reduck" | "chrome";
+	arm: string;
 	verdict: Verdict | null;
 	outcome: string;
 	wallMs: number;
-	costUsd: number;
+	/** Null for an agent that shows no cost. */
+	costUsd: number | null;
 	/** Tokens in the model's context at its last call: what the task cost it to hold. */
 	context: number;
 	answer: string;
@@ -28,10 +29,14 @@ export type Trial = { id: string; runs: Run[] };
 /** A task and its trials, newest first: `data/tasks.json` is a list of these. */
 export type TaskTrials = Pick<Task, "id" | "name" | "prompt"> & { trials: Trial[] };
 
-export const ARM_NAMES: Record<Run["arm"], string> = {
+export const ARM_NAMES: Record<string, string> = {
 	reduck: "Claude with Reduck MCP",
-	chrome: "Claude with Chrome MCP"
+	chrome: "Claude with Chrome MCP",
+	shopduck: "ShopDuck",
+	muse: "Muse"
 };
+
+export const usd = (cost: number | null) => (cost === null ? "–" : `$${cost.toFixed(2)}`);
 
 export const kTokens = (n: number) => `${Math.round(n / 1000)}k`;
 
@@ -86,11 +91,12 @@ export function outcome(runs: Run[]): { winner: Run | null; lines: Line[]; text:
 	} else {
 		const other = a.wallMs <= b.wallMs ? b : a;
 		winner = other === a ? b : a;
-		lines = [
-			ratio(winner.wallMs, other.wallMs, "faster", "slower", "about as fast"),
-			ratio(winner.costUsd, other.costUsd, "cheaper", "costlier", "about the same cost"),
-			ratio(winner.context, other.context, "smaller context", "larger context", "about the same context")
-		];
+		lines = [ratio(winner.wallMs, other.wallMs, "faster", "slower", "about as fast")];
+		// A metric an agent does not show is no comparison.
+		if (winner.costUsd !== null && other.costUsd !== null)
+			lines.push(ratio(winner.costUsd, other.costUsd, "cheaper", "costlier", "about the same cost"));
+		if (winner.context && other.context)
+			lines.push(ratio(winner.context, other.context, "smaller context", "larger context", "about the same context"));
 	}
 	const said = lines.map((l) => (l.n ? `${l.n} ${l.word}` : l.word)).join(" · ");
 	return { winner, lines, text: `${ARM_NAMES[winner.arm]} won · ${said}` };
@@ -107,7 +113,7 @@ export function scoreboard(tasks: TaskTrials[]) {
 	const trials = tasks.map(latest).filter((t) => t.runs.length > 1);
 	const bothPassed = trials.filter((t) => t.runs.every((r) => r.verdict?.pass));
 	const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / (xs.length || 1);
-	const arms = Object.keys(ARM_NAMES) as Run["arm"][];
+	const arms = [...new Set(trials.flatMap((t) => t.runs.map((r) => r.arm)))];
 	return {
 		compared: bothPassed.length,
 		arms: arms.map((arm) => {
@@ -118,7 +124,7 @@ export function scoreboard(tasks: TaskTrials[]) {
 				passed: graded.filter((r) => r.verdict!.pass).length,
 				graded: graded.length,
 				ms: mean(mine(bothPassed).map((r) => r.wallMs)),
-				usd: mean(mine(bothPassed).map((r) => r.costUsd))
+				usd: mean(mine(bothPassed).map((r) => r.costUsd ?? 0))
 			};
 		})
 	};

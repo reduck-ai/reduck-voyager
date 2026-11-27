@@ -11,7 +11,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Run, RunWithSession, Stage, TaskTrials } from "./replay/run.ts";
-import { audit, offTool } from "./audit.ts";
+import { audit, offTool, OWN, type Arm } from "./audit.ts";
 import { parseSession, type Session } from "./session.ts";
 import type { Task } from "./task.ts";
 
@@ -24,8 +24,8 @@ export const PUBLISHED = join(import.meta.dirname, "replay/public/data");
 /** A run as recorded, with where its transcript is: what the transcript says is read from it. */
 export type Recorded = Omit<Run, "context"> & { transcript: string };
 
-/** Every recorded run that still has its transcript. A run's id is its folder under `runs/`,
- *  `<folder>/<task>.<arm>`, the same run.ts writes files to. */
+/** Every recorded run that still has its conversation. A run's id is its folder under `runs/`,
+ *  `<folder>/<task>.<arm>`, where run.ts writes its `session.json`. */
 export function runs(): Recorded[] {
 	if (!existsSync(RUNS)) return [];
 	return readdirSync(RUNS).flatMap((folder) => {
@@ -45,8 +45,6 @@ export function runs(): Recorded[] {
 				wallMs: row.wallMs,
 				costUsd: row.costUsd,
 				answer: row.answer,
-				...(row.harness === "hermes" ? { harness: "hermes" as const } : {}),
-				...(row.reduckConcurrency ? { reduckConcurrency: row.reduckConcurrency } : {}),
 				transcript: row.session
 			}));
 	});
@@ -102,16 +100,16 @@ export function index(runs: Run[], tasks: Task[]): TaskTrials[] {
 		);
 }
 
-/** A Hermes run's transcript is the `session.json` hermes.ts already wrote in this shape (see
- *  hermes-session.ts); a Claude Code run's is its JSONL, parsed here. */
-const readSession = (transcript: string): Session =>
+/** A run's conversation is the `session.json` run.ts wrote. A run recorded before it wrote one
+ *  points at its Claude Code transcript, parsed here. */
+export const readSession = (transcript: string): Session =>
 	transcript.endsWith(".json")
 		? JSON.parse(readFileSync(transcript, "utf8"))
 		: parseSession(transcript);
 
 export function withSession({ transcript, ...run }: Recorded): RunWithSession {
 	const { ask, start, durationMs, steps, models, context } = readSession(transcript);
-	const offtool = offTool(run.arm, audit(run.arm, steps));
+	const offtool = run.arm in OWN ? offTool(run.arm as Arm, audit(run.arm as Arm, steps)) : null;
 	return {
 		...run,
 		context: context.end,

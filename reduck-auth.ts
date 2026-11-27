@@ -1,5 +1,5 @@
 /**
- * The credentials a run hands the Reduck MCP, for both runners (run.ts, hermes.ts).
+ * The credentials a Claude Code run hands the Reduck MCP (runners/claude.ts).
  *
  * An API key when REDUCK_API_KEY is set. Otherwise the Reduck CLI's OAuth token, which lives one
  * hour, and which the CLI refreshes only once it has expired: a token one minute from its end

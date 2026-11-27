@@ -30,7 +30,8 @@
 		outcome,
 		type RunWithSession,
 		type Stage,
-		type TaskTrials
+		type TaskTrials,
+		usd
 	} from "./run.ts";
 
 	type Lane = RunWithSession & { stage: Stage };
@@ -147,8 +148,8 @@
 							<div class="verdict">{verdictLabel(run)}</div>
 							<div class="metrics">
 								<div><b>{clock(run.wallMs)}</b>time</div>
-								<div><b>${run.costUsd.toFixed(2)}</b>cost</div>
-								<div><b>{kTokens(run.context)}</b>final context</div>
+								<div><b>{usd(run.costUsd)}</b>cost</div>
+								<div><b>{run.context ? kTokens(run.context) : "–"}</b>final context</div>
 							</div>
 							{#if run.verdict?.detail}
 								<button class="why" class:open={whole.has(ref(run))} onclick={() => whole.add(ref(run))}>

@@ -12,13 +12,11 @@
 	},
 	"scripts": {
 		"bench": "node run.ts",
-		"mcp": "node mcp.ts",
+		"mcp": "node --watch mcp.ts",
 		"replay": "vite",
 		"export": "node export.ts",
-		"grade": "node grade.ts",
 		"build": "vite build",
-		"check": "svelte-check",
-		"clean-downloads": "node clean.ts"
+		"check": "svelte-check"
 	},
 	"dependencies": {
 		"@anthropic-ai/claude-agent-sdk": "0.3.280",

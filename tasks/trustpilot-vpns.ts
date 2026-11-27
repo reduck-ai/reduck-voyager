@@ -22,7 +22,7 @@ export default {
 		"Give its TrustScore and its total number of reviews, then read its 1-star reviews and tell me the most common complaint.",
 		"One line per provider, then say which one has the fewest serious complaints."
 	].join("\n"),
-	// The complaint is a person's call (`pnpm grade`). The check fails a run that did not read
+	// The complaint is a person's call (`set_verdict`). The check fails a run that did not read
 	// the profiles: each provider's line must carry its TrustScore as Trustpilot shows it now.
 	check: async ({ answer }) => {
 		const lines = answer.split("\n");

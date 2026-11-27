@@ -1,9 +1,9 @@
 /**
- * Whether a run went through its own browser tool and nothing else. An arm is configured with one
- * browser tool (an MCP server, or Hermes' own browser toolset), but the agent keeps a shell (Claude Code's Bash, Hermes' terminal) and, under Claude
- * Code, WebFetch and WebSearch: a run can reach the site around its tool, and a comparison of the
- * two tools means nothing for that run. Read from the transcript, so it holds for every run
- * recorded, whatever runner made it.
+ * Whether a Claude Code run went through its own browser tool and nothing else. Its arm is
+ * configured with one browser tool, an MCP server, but the agent keeps Bash, WebFetch and
+ * WebSearch: a run can reach the site around its tool, and a comparison of the two tools means
+ * nothing for that run. An agent that is a product of its own (Muse, ShopDuck) has no tool to
+ * go around: `OWN` has no entry for it, and it is not audited.
  */
 import type { Step } from "./session.ts";
 
@@ -16,17 +16,15 @@ export type Audit = {
 	around: string[];
 };
 
-export type Arm = "reduck" | "chrome" | "browser";
-
-const OWN: Record<Arm, RegExp> = {
+export const OWN = {
 	reduck: /^mcp__reduck__/,
-	chrome: /^mcp__(chrome|claude-in-chrome)__/,
-	browser: /^browser_(exec|cdp|dialog|vault)$/
+	chrome: /^mcp__(chrome|claude-in-chrome)__/
 };
+export type Arm = keyof typeof OWN;
 /** Tools whose only use is the web. */
-const WEB_TOOLS = /^(WebFetch|WebSearch|web_search|web_extract|browser_\w+)$/;
+const WEB_TOOLS = /^(WebFetch|WebSearch)$/;
 /** Tools that run code, which reach the web only when the code does. */
-const CODE_TOOLS = /^(Bash|terminal|execute_code|code_execution)$/;
+const CODE_TOOLS = /^Bash$/;
 /** A request to a site in a command: an HTTP client called on it. A URL alone is no request:
  *  an agent prints the links of its answer, and results saved to disk and read back with jq or
  *  python are no request either. */

@@ -25,7 +25,8 @@
 		verdictLabel,
 		type Stage,
 		type TaskTrials,
-		type Trial
+		type Trial,
+		usd
 	} from "./run.ts";
 
 	let { tasks, stage }: { tasks: TaskTrials[]; stage?: Stage } = $props();
@@ -146,7 +147,7 @@
 						<span class="arm">{ARM_NAMES[run.arm]}</span>
 						<span class="bar"><span style:width="{(run.wallMs / longest) * 100}%"></span></span>
 						<span class="n">{clock(run.wallMs)}</span>
-						<span class="n">${run.costUsd.toFixed(2)}</span>
+						<span class="n">{usd(run.costUsd)}</span>
 						{#if run.verdict?.detail}
 							<button
 								class="grade"
@@ -272,8 +273,9 @@
 		background: var(--arm);
 	}
 	.board {
-		/* Chrome's ink would vanish on the board's own. */
+		/* Chrome's ink, and Muse's, would vanish on the board's own. */
 		--chrome: #d1d5db;
+		--muse: #d1d5db;
 		margin-bottom: 40px;
 		padding: 18px 20px 16px;
 		border-radius: 12px;
