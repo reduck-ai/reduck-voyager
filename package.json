@@ -16,7 +16,8 @@
 		"replay": "vite",
 		"export": "node export.ts",
 		"build": "vite build",
-		"check": "svelte-check"
+		"check": "svelte-check",
+		"test": "node --test replay/*.test.ts"
 	},
 	"dependencies": {
 		"@anthropic-ai/claude-agent-sdk": "0.3.280",

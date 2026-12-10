@@ -1,6 +1,7 @@
 import type { CaptureResult } from "posthog-js";
 import { mount } from "svelte";
 import App from "./App.svelte";
+import { apiHostFor, transportFor } from "./posthog-transport.ts";
 
 mount(App, { target: document.body });
 
@@ -30,17 +31,27 @@ const sendCurrentRdVid = (event: CaptureResult | null): CaptureResult | null => 
 // Visits of the published site go to reduck.ai's PostHog project (same key and options as the
 // app), told apart by `$host`. Only there: `pnpm replay` serves the raw, unscrubbed runs of this
 // machine, and a local `vite preview` is not a visit. Loaded after the page, off its critical path.
+// Events go through the first-party proxy `/_m` (Cloudflare Worker `reduck-ph-proxy`, routed on this
+// host), which ad blockers leave alone; `transport` tells the two paths apart in the analytics DB.
 if (import.meta.env.PROD && window.location.hostname === "voyager.reduck.ai") {
+	const transport = transportFor(window.location.hostname);
 	void import("posthog-js").then(({ posthog }) => {
 		posthog.init("phc_xxcVuOqPu8oN5GwIB5C89jOvU4wtHdngdA5U3pCS3ig", {
-			api_host: "https://eu.i.posthog.com",
+			api_host: apiHostFor(transport),
+			ui_host: "https://eu.posthog.com",
 			person_profiles: "identified_only",
 			defaults: "2026-01-30",
 			disable_surveys: true,
-			before_send: sendCurrentRdVid
+			// Also stamped here: the first pageview can be built before the registered property exists.
+			before_send: (event) => {
+				const sent = sendCurrentRdVid(event);
+				if (sent && sent.event !== "$snapshot") sent.properties.transport = transport;
+				return sent;
+			}
 		});
 		// An id registered by an earlier version stays in PostHog's storage: drop it, the cookie
 		// is the only source.
 		posthog.unregister("rd_vid");
+		posthog.register({ transport });
 	});
 }
